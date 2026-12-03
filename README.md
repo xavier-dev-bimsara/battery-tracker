@@ -100,22 +100,6 @@ Rules live in the **Battery Models** list, so changing a value there applies to 
 
 ---
 
-## Publishing the label maker
-
-The label maker is a single web page in [`qr-label-maker/`](qr-label-maker/). Its QR and PDF libraries are stored in the repo, so it needs nothing from the internet once loaded.
-
-**Switch on GitHub Pages (once):** repo **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)` → Save**. After a minute it is live at `https://YOUR-ORG.github.io/battery-tracker/` (the root page forwards to the label maker).
-
-> ⚠️ Unless your organization uses GitHub Enterprise with **private Pages**, a Pages site is public on the internet. The page contains no secrets (scanning still requires a Xavier AI sign-in), but it does reveal the tenant and app IDs in the QR links. Agree this with IT first.
-
-Using it: type IDs (or a range) → **Download PDF** (A4, 9 standard or 20 small labels per page) or **Print**. A link like `.../battery-tracker/#BAT-004,BAT-005` opens with those IDs filled in.
-
-Offline alternative: **Code → Download ZIP**, unzip, open `qr-label-maker/index.html`.
-
-If the Battery Scan app is ever recreated, update `APP_URL` near the top of the script in `qr-label-maker/index.html`.
-
----
-
 ## Repository contents
 
 | Path | Contents |
