@@ -71,7 +71,7 @@ Admins (listed in *Admin Emails*) see a **Dashboard** button at the top of the s
 
 ### Registering a new battery
 1. **Batteries** list → **+ New**: Battery ID (next number, e.g. `BAT-004`), Model, Serial No., Date Received, State, Cycle Count. Leave the date columns empty.
-2. **[QR label maker](https://YOUR-ORG.github.io/battery-tracker/)**: type the ID → **Download PDF** → print at 100 %.
+2. **[QR label maker](https://xavier-dev-bimsara.github.io/battery-tracker/qr-label-maker/index.html)**: type the ID → **Download PDF** → print at 100 %.
 3. Laminate the label and stick it on.
 4. **Scan it once** and tap its current state. This starts its deadlines; a never-scanned pack never alerts.
 
