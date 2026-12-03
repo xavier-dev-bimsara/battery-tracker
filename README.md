@@ -6,8 +6,6 @@ It runs entirely inside Xavier AI's Microsoft 365: SharePoint lists, a Power App
 
 **[Open the QR label maker](https://xavier-dev-bimsara.github.io/battery-tracker/qr-label-maker/index.html)** · [Engineering Hub](https://xavieraico.sharepoint.com/sites/EngineeringHub) · [Battery Scan app](https://apps.powerapps.com/play/e/Default-7f55dec2-6265-40f2-8b11-e0c4a45319b8/a/222a6b2d-53ed-4c98-9006-fbb10bd27c2d?tenantId=7f55dec2-6265-40f2-8b11-e0c4a45319b8)
 
-> Replace `YOUR-ORG` above with your GitHub organization name once GitHub Pages is switched on (see [Publishing the label maker](#publishing-the-label-maker)).
-
 ---
 
 ## How it works
