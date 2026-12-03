@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery QR label maker</title>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --bg: #F2F4F7; --panel: #FFFFFF; --ink: #17202B; --muted: #5A6675; --rule: #C9D0DA;
+  --navy: #1F3864; --navy-ink: #FFFFFF; --signal: #D99A00; --error: #B42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11161D; --panel: #1A212B; --ink: #E6EAF0; --muted: #9AA6B5; --rule: #34404F;
+    --navy: #8FB0E8; --navy-ink: #0F1724; --signal: #F0B429; --error: #FF8A80;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 48px; }
+h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.1; margin: 0 0 6px; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+.layout { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 24px; margin-top: 24px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+.controls { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; }
+.field { margin-bottom: 18px; }
+label.lbl, .lbl { display: block; font-weight: 600; margin-bottom: 6px; }
+.hint { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+textarea, input, select { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 9px 10px; }
+textarea { min-height: 120px; resize: vertical; }
+.range { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: end; }
+.range label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+button { font: inherit; font-weight: 600; border-radius: 6px; cursor: pointer; border: 1px solid var(--navy); background: transparent; color: var(--navy); padding: 9px 14px; }
+button.primary { background: var(--navy); color: var(--navy-ink); width: 100%; padding: 12px 14px; font-size: 17px; }
+button.secondary { width: 100%; margin-top: 10px; padding: 11px 14px; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.msg { font-size: 14px; margin: 10px 0 0; min-height: 1.4em; }
+.msg.err { color: var(--error); }
+.steps { margin: 18px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+.preview { overflow: hidden; }
+.preview-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.preview-head span { color: var(--muted); font-size: 14px; }
+.sheet { background: #FFFFFF; color: #17202B; width: 210mm; min-height: 297mm; padding: 10mm; box-shadow: 0 0 0 1px var(--rule); transform-origin: top left; }
+.grid { display: flex; flex-wrap: wrap; }
+.label { border: 0.3mm dashed #A9B2BF; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; break-inside: avoid; }
+.label svg { display: block; }
+.label .id { font-family: Arial, sans-serif; font-weight: 700; color: #1F3864; line-height: 1; margin-top: 2.5mm; }
+.label .sub { font-size: 2.6mm; color: #4A5563; margin-top: 1.2mm; }
+.size-standard .label { width: 63mm; height: 74mm; }
+.size-standard .label svg { width: 46mm; height: 46mm; }
+.size-standard .label .id { font-size: 8mm; }
+.size-small .label { width: 47.5mm; height: 56mm; }
+.size-small .label svg { width: 34mm; height: 34mm; }
+.size-small .label .id { font-size: 6mm; }
+.size-small .label .sub { font-size: 2.2mm; }
+.empty { color: #5A6675; font-size: 4mm; padding: 20mm 0; text-align: center; width: 100%; }
+@media print {
+  @page { size: A4; margin: 0; }
+  body { background: #FFFFFF; }
+  header, .controls, .preview-head { display: none !important; }
+  .wrap, .layout { display: block; margin: 0; padding: 0; max-width: none; }
+  .sheet { box-shadow: none; transform: none !important; min-height: auto; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Battery QR labels</h1>
+    <p>Each label opens the Battery Scan app straight to that battery. Make labels only for battery IDs that already exist in the SharePoint Batteries list.</p>
+  </header>
+
+  <div class="layout">
+    <section class="controls" aria-label="Label settings">
+      <div class="field">
+        <label class="lbl" for="ids">Battery IDs</label>
+        <textarea id="ids" spellcheck="false" placeholder="BAT-004&#10;BAT-005"></textarea>
+        <p class="hint">One per line, or separated by commas.</p>
+      </div>
+
+      <div class="field">
+        <span class="lbl">Or add a range</span>
+        <div class="range">
+          <div><label for="prefix">Prefix</label><input id="prefix" type="text" value="BAT-"></div>
+          <div><label for="from">From</label><input id="from" type="number" min="1" value="4"></div>
+          <div><label for="to">To</label><input id="to" type="number" min="1" value="6"></div>
+          <button type="button" id="addRange">Add</button>
+        </div>
+      </div>
+
+      <div class="row2 field">
+        <div>
+          <label class="lbl" for="size">Label size</label>
+          <select id="size">
+            <option value="standard">Standard (9 per page)</option>
+            <option value="small">Small (20 per page)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl" for="copies">Copies each</label>
+          <input id="copies" type="number" min="1" max="10" value="1">
+        </div>
+      </div>
+
+      <button type="button" class="primary" id="pdf">Download PDF</button>
+      <button type="button" class="secondary" id="print">Print</button>
+      <p class="msg" id="msg" role="status" aria-live="polite"></p>
+
+      <ol class="steps">
+        <li>Add the new battery to the SharePoint Batteries list.</li>
+        <li>Type its ID here and download or print the labels.</li>
+        <li>Laminate the label and stick it on the battery.</li>
+        <li>Scan it once and log its current state.</li>
+      </ol>
+    </section>
+
+    <section class="preview" aria-label="Preview">
+      <div class="preview-head"><strong>Preview</strong><span id="count">No labels yet</span></div>
+      <div id="sheetHolder"><div class="sheet size-standard" id="sheet"><div class="grid" id="grid"></div></div></div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Battery Scan app link. Change APP_URL if the app is ever recreated.
+  var APP_URL = "https://apps.powerapps.com/play/e/Default-7f55dec2-6265-40f2-8b11-e0c4a45319b8/a/222a6b2d-53ed-4c98-9006-fbb10bd27c2d?tenantId=7f55dec2-6265-40f2-8b11-e0c4a45319b8&battery=";
+
+  var SIZES = {
+    standard: { cols: 3, rows: 3, w: 63, h: 74, qr: 46, id: 8, sub: 2.6 },
+    small:    { cols: 4, rows: 5, w: 47.5, h: 56, qr: 34, id: 6, sub: 2.2 }
+  };
+  var SUB = "Scan to log charge, use or storage";
+
+  var ids = document.getElementById("ids");
+  var grid = document.getElementById("grid");
+  var sheet = document.getElementById("sheet");
+  var holder = document.getElementById("sheetHolder");
+  var size = document.getElementById("size");
+  var copies = document.getElementById("copies");
+  var msg = document.getElementById("msg");
+  var count = document.getElementById("count");
+  var KEY = "battery-label-ids";
+
+  function say(text, isErr) { msg.textContent = text; msg.className = "msg" + (isErr ? " err" : ""); }
+
+  function parse() {
+    var seen = {}, good = [], bad = [];
+    ids.value.split(/[\s,;]+/).forEach(function (raw) {
+      var v = raw.trim().toUpperCase();
+      if (!v) return;
+      if (!/^[A-Z0-9][A-Z0-9-]{0,30}$/.test(v)) { bad.push(raw.trim()); return; }
+      if (!seen[v]) { seen[v] = true; good.push(v); }
+    });
+    return { good: good, bad: bad };
+  }
+
+  function labelList() {
+    var p = parse(), n = Math.min(Math.max(parseInt(copies.value, 10) || 1, 1), 10), out = [];
+    p.good.forEach(function (id) { for (var i = 0; i < n; i++) out.push(id); });
+    return { list: out, bad: p.bad };
+  }
+
+  function qrFor(id) {
+    var q = qrcode(0, "M");
+    q.addData(APP_URL + encodeURIComponent(id));
+    q.make();
+    return q;
+  }
+
+  function fit() {
+    sheet.style.transform = "none";
+    var avail = holder.clientWidth, w = sheet.offsetWidth;
+    if (avail && w > avail) {
+      var s = avail / w;
+      sheet.style.transform = "scale(" + s + ")";
+      holder.style.height = (sheet.offsetHeight * s) + "px";
+    } else { holder.style.height = ""; }
+  }
+
+  function render() {
+    if (typeof qrcode !== "function") { say("The QR library didn’t load. Make sure the vendor folder is next to this page.", true); return; }
+    var r = labelList();
+    sheet.className = "sheet size-" + size.value;
+    grid.innerHTML = "";
+    if (!r.list.length) grid.innerHTML = '<div class="empty">Type a battery ID to see its label here.</div>';
+    var cache = {};
+    r.list.forEach(function (id) {
+      if (!cache[id]) cache[id] = qrFor(id).createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+      var el = document.createElement("div");
+      el.className = "label";
+      el.innerHTML = cache[id] + '<div class="id"></div><div class="sub"></div>';
+      el.querySelector(".id").textContent = id;
+      el.querySelector(".sub").textContent = SUB;
+      grid.appendChild(el);
+    });
+    count.textContent = r.list.length ? r.list.length + (r.list.length === 1 ? " label" : " labels") : "No labels yet";
+    if (r.bad.length) say("Skipped " + r.bad.join(", ") + ": IDs can use letters, numbers and hyphens only.", true);
+    else say("");
+    try { localStorage.setItem(KEY, ids.value); } catch (e) {}
+    fit();
+  }
+
+  function downloadPdf() {
+    var r = labelList();
+    if (!r.list.length) { say("Add at least one battery ID first.", true); return; }
+    if (!window.jspdf || !window.jspdf.jsPDF) { say("The PDF library didn’t load. Make sure the vendor folder is next to this page.", true); return; }
+    var S = SIZES[size.value];
+    var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    var perPage = S.cols * S.rows;
+    var x0 = (210 - S.cols * S.w) / 2, y0 = 12;
+    r.list.forEach(function (id, i) {
+      if (i > 0 && i % perPage === 0) doc.addPage();
+      var k = i % perPage, c = k % S.cols, row = Math.floor(k / S.cols);
+      var x = x0 + c * S.w, y = y0 + row * S.h;
+      doc.setDrawColor(169, 178, 191); doc.setLineWidth(0.25); doc.setLineDashPattern([1.2, 1.2], 0);
+      doc.rect(x, y, S.w, S.h);
+      doc.setLineDashPattern([], 0);
+      var q = qrFor(id), m = q.getModuleCount(), quiet = 4, cell = S.qr / (m + 2 * quiet);
+      var qx = x + (S.w - S.qr) / 2, qy = y + 4;
+      doc.setFillColor(0, 0, 0);
+      for (var rr = 0; rr < m; rr++) {
+        var run = -1;
+        for (var cc = 0; cc <= m; cc++) {
+          var dark = cc < m && q.isDark(rr, cc);
+          if (dark && run < 0) run = cc;
+          if (!dark && run >= 0) {
+            doc.rect(qx + (quiet + run) * cell, qy + (quiet + rr) * cell, (cc - run) * cell + 0.01, cell + 0.01, "F");
+            run = -1;
+          }
+        }
+      }
+      doc.setFont("helvetica", "bold"); doc.setFontSize(S.id * 2.835); doc.setTextColor(31, 56, 100);
+      doc.text(id, x + S.w / 2, qy + S.qr + S.id * 0.95, { align: "center" });
+      doc.setFont("helvetica", "normal"); doc.setFontSize(S.sub * 2.835); doc.setTextColor(74, 85, 99);
+      doc.text(SUB, x + S.w / 2, qy + S.qr + S.id * 0.95 + S.sub * 2, { align: "center" });
+    });
+    var name = "Battery labels " + (r.list.length === 1 ? r.list[0] : r.list[0] + " to " + r.list[r.list.length - 1]) + ".pdf";
+    doc.save(name);
+    say("Downloaded " + name + ". Print at 100% (actual size).");
+  }
+
+  document.getElementById("addRange").addEventListener("click", function () {
+    var pre = document.getElementById("prefix").value.trim().toUpperCase();
+    var a = parseInt(document.getElementById("from").value, 10);
+    var b = parseInt(document.getElementById("to").value, 10);
+    if (!a || !b || b < a) { say("Enter a From number that is lower than or equal to To.", true); return; }
+    if (b - a > 199) { say("Add at most 200 labels at once.", true); return; }
+    var list = [];
+    for (var i = a; i <= b; i++) list.push(pre + String(i).padStart(3, "0"));
+    ids.value = (ids.value.trim() ? ids.value.trim() + "\n" : "") + list.join("\n");
+    render();
+  });
+  document.getElementById("pdf").addEventListener("click", downloadPdf);
+  document.getElementById("print").addEventListener("click", function () {
+    if (!parse().good.length) { say("Add at least one battery ID first.", true); return; }
+    window.print();
+  });
+  ids.addEventListener("input", render);
+  size.addEventListener("change", render);
+  copies.addEventListener("input", render);
+  window.addEventListener("resize", fit);
+
+  // A link like .../qr-label-maker/#BAT-004 opens with that ID filled in.
+  var h = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  if (/^[A-Za-z0-9,-]+$/.test(h)) ids.value = h.toUpperCase().split(",").join("\n");
+  else { try { var saved = localStorage.getItem(KEY); if (saved) ids.value = saved; } catch (e) {} }
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+- btnDashboard:
+    Control: Classic/Button
+    Properties:
+      Text: ="Dashboard"
+      Visible: =varIsAdmin
+      OnSelect: =Navigate(Dashboard)
+      X: =Parent.Width - 184
+      Y: =30
+      Width: =160
+      Height: =50
+      Size: =14
+      Fill: =RGBA(255, 255, 255, 1)
+      Color: =RGBA(31, 56, 100, 1)

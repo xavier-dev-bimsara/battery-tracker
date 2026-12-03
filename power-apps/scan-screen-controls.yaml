@@ -1,0 +1,298 @@
+- rectHeader:
+    Control: Rectangle
+    Properties:
+      X: =0
+      Y: =0
+      Width: =Parent.Width
+      Height: =110
+      Fill: =RGBA(31, 56, 100, 1)
+- lblHeader:
+    Control: Label
+    Properties:
+      Text: ="Battery Scan"
+      X: =24
+      Y: =20
+      Width: =Parent.Width - 48
+      Height: =70
+      Size: =26
+      FontWeight: =FontWeight.Bold
+      Color: =Color.White
+- lblStatus:
+    Control: Label
+    Properties:
+      Text: |-
+        =If(
+            IsBlank(varBat), If(IsBlank(varId), "Scan a battery QR code or type its ID below", "Battery " & varId & " not found"),
+            varBat.State.Value = "Quarantine", "QUARANTINE - do not use",
+            varBat.'Alert Status'.Value = "End of life", "END OF LIFE - " & varBat.'Cycle Count' & " cycles",
+            !IsBlank(varBat.'Action Due') && Now() >= varBat.'Action Due', "OVERDUE - " & varBat.'Next Action',
+            !IsBlank(varBat.'Warn From') && Now() >= varBat.'Warn From', "DUE SOON - " & varBat.'Next Action',
+            "OK - " & varBat.State.Value
+        )
+      Fill: |-
+        =If(
+            IsBlank(varBat), RGBA(120, 120, 120, 1),
+            varBat.State.Value = "Quarantine" || varBat.'Alert Status'.Value = "End of life", RGBA(60, 60, 60, 1),
+            !IsBlank(varBat.'Action Due') && Now() >= varBat.'Action Due', RGBA(196, 43, 28, 1),
+            !IsBlank(varBat.'Warn From') && Now() >= varBat.'Warn From', RGBA(202, 130, 0, 1),
+            RGBA(16, 124, 16, 1)
+        )
+      Color: =Color.White
+      X: =0
+      Y: =110
+      Width: =Parent.Width
+      Height: =80
+      Size: =17
+      FontWeight: =FontWeight.Semibold
+      Align: =Align.Center
+      PaddingLeft: =16
+      PaddingRight: =16
+- lblBatteryId:
+    Control: Label
+    Properties:
+      Text: =varBat.'Battery ID'
+      Visible: =!IsBlank(varBat)
+      X: =24
+      Y: =200
+      Width: =Parent.Width - 48
+      Height: =60
+      Size: =30
+      FontWeight: =FontWeight.Bold
+      Color: =RGBA(31, 56, 100, 1)
+- lblInfo:
+    Control: Label
+    Properties:
+      Visible: =!IsBlank(varBat)
+      Text: |-
+        ="State: " & varBat.State.Value & Char(10) &
+        "Cycles: " & Coalesce(varBat.'Cycle Count', 0) & " of " & varModel.'Rated Cycle Life' & Char(10) &
+        "Last full charge: " & If(IsBlank(varBat.'Last Full Charge'), "-", Text(varBat.'Last Full Charge', "dd mmm yyyy hh:mm")) & Char(10) &
+        "Next action due: " & If(IsBlank(varBat.'Action Due'), "-", Text(varBat.'Action Due', "dd mmm yyyy hh:mm")) & Char(10) &
+        "Charge only between " & varModel.'Charge Temp Min (C)' & " and " & varModel.'Charge Temp Max (C)' & " C. Storage voltage " & varModel.'Storage Voltage Min (V)' & "-" & varModel.'Storage Voltage Max (V)' & " V."
+      X: =24
+      Y: =260
+      Width: =Parent.Width - 48
+      Height: =200
+      Size: =14
+      VerticalAlign: =VerticalAlign.Top
+      Color: =RGBA(40, 40, 40, 1)
+- txtFind:
+    Control: Classic/TextInput
+    Properties:
+      Visible: =IsBlank(varBat)
+      HintText: ="Battery ID, e.g. BAT-001"
+      Default: =""
+      X: =24
+      Y: =230
+      Width: =Parent.Width - 48
+      Height: =70
+      Size: =18
+- btnFind:
+    Control: Classic/Button
+    Properties:
+      Visible: =IsBlank(varBat)
+      Text: ="Open battery"
+      OnSelect: |-
+        =Set(varId, Upper(Trim(txtFind.Text)));
+        Set(varBat, LookUp(Batteries, 'Battery ID' = varId));
+        Set(varModel, LookUp('Battery Models', ID = varBat.Model.Id));
+        Set(varMsg, "")
+      X: =24
+      Y: =320
+      Width: =Parent.Width - 48
+      Height: =80
+      Size: =20
+      Fill: =RGBA(31, 56, 100, 1)
+      Color: =Color.White
+- txtVoltage:
+    Control: Classic/TextInput
+    Properties:
+      Visible: =!IsBlank(varBat)
+      HintText: ="Pack voltage in V (optional)"
+      Default: =""
+      Format: =TextFormat.Number
+      X: =24
+      Y: =470
+      Width: =Parent.Width - 48
+      Height: =64
+      Size: =16
+- txtNote:
+    Control: Classic/TextInput
+    Properties:
+      Visible: =!IsBlank(varBat)
+      HintText: ="Note (required for Problem)"
+      Default: =""
+      X: =24
+      Y: =544
+      Width: =Parent.Width - 48
+      Height: =64
+      Size: =16
+- btnCharged:
+    Control: Classic/Button
+    Properties:
+      Visible: =!IsBlank(varBat)
+      Text: ="Fully charged"
+      DisplayMode: =If(varBusy || varBat.State.Value = "Quarantine", DisplayMode.Disabled, DisplayMode.Edit)
+      Fill: =RGBA(16, 124, 16, 1)
+      Color: =Color.White
+      X: =24
+      Y: =624
+      Width: =Parent.Width - 48
+      Height: =80
+      Size: =20
+      OnSelect: |-
+        =Set(varBusy, true);
+        With({n: Now(), c: Coalesce(varBat.'Cycle Count', 0) + 1},
+            Patch(Batteries, varBat, {
+                State: {Value: "Charged"}, 'Cycle Count': c, 'Last Full Charge': n, 'State Since': n,
+                'Action Due': DateAdd(n, varModel.'Max Days Fully Charged', TimeUnit.Days),
+                'Warn From': DateAdd(n, varModel.'Warn After Days Fully Charged', TimeUnit.Days),
+                'Next Action': "Fly it or bring to storage voltage within " & varModel.'Max Days Fully Charged' & " days",
+                'Alert Status': {Value: If(c >= varModel.'Rated Cycle Life', "End of life", "OK")},
+                'Last Scanned By': User().FullName});
+            Patch('Battery Log', Defaults('Battery Log'), {
+                'Battery ID': varBat.'Battery ID', Battery: {Id: varBat.ID, Value: varBat.'Battery ID'},
+                Action: {Value: "Fully charged"}, 'State After': {Value: "Charged"}, 'Cycle Count After': c,
+                'Pack Voltage (V, optional)': If(IsBlank(txtVoltage.Text), Blank(), Value(txtVoltage.Text)),
+                Note: txtNote.Text}));
+        Set(varBat, LookUp(Batteries, ID = varBat.ID));
+        Reset(txtVoltage); Reset(txtNote);
+        Set(varMsg, "Saved: Fully charged. Cycle " & varBat.'Cycle Count' & ". You can close this page.");
+        Set(varBusy, false)
+- btnUsed:
+    Control: Classic/Button
+    Properties:
+      Visible: =!IsBlank(varBat)
+      Text: ="Used / flown"
+      DisplayMode: =If(varBusy || varBat.State.Value = "Quarantine", DisplayMode.Disabled, DisplayMode.Edit)
+      Fill: =RGBA(0, 99, 177, 1)
+      Color: =Color.White
+      X: =24
+      Y: =714
+      Width: =Parent.Width - 48
+      Height: =80
+      Size: =20
+      OnSelect: |-
+        =Set(varBusy, true);
+        With({n: Now(), h: varModel.'Max Hours Depleted (company rule)'},
+            Patch(Batteries, varBat, {
+                State: {Value: "Used"}, 'State Since': n,
+                'Action Due': DateAdd(n, h, TimeUnit.Hours),
+                'Warn From': DateAdd(n, Max(h - 12, 0), TimeUnit.Hours),
+                'Next Action': "Recharge (storage or full) within " & h & " hours",
+                'Last Scanned By': User().FullName});
+            Patch('Battery Log', Defaults('Battery Log'), {
+                'Battery ID': varBat.'Battery ID', Battery: {Id: varBat.ID, Value: varBat.'Battery ID'},
+                Action: {Value: "Used / flown"}, 'State After': {Value: "Used"}, 'Cycle Count After': Coalesce(varBat.'Cycle Count', 0),
+                'Pack Voltage (V, optional)': If(IsBlank(txtVoltage.Text), Blank(), Value(txtVoltage.Text)),
+                Note: txtNote.Text}));
+        Set(varBat, LookUp(Batteries, ID = varBat.ID));
+        Reset(txtVoltage); Reset(txtNote);
+        Set(varMsg, "Saved: Used / flown. Recharge due " & Text(varBat.'Action Due', "dd mmm hh:mm") & ".");
+        Set(varBusy, false)
+- btnStorage:
+    Control: Classic/Button
+    Properties:
+      Visible: =!IsBlank(varBat)
+      Text: ="To storage"
+      DisplayMode: =If(varBusy || varBat.State.Value = "Quarantine", DisplayMode.Disabled, DisplayMode.Edit)
+      Fill: =RGBA(92, 45, 145, 1)
+      Color: =Color.White
+      X: =24
+      Y: =804
+      Width: =Parent.Width - 48
+      Height: =80
+      Size: =20
+      OnSelect: |-
+        =Set(varBusy, true);
+        With({n: Now(), d: varModel.'Storage Activation Interval (days)', w: varModel.'Warn Days Before Activation'},
+            Patch(Batteries, varBat, {
+                State: {Value: "Storage"}, 'State Since': n,
+                'Action Due': DateAdd(n, d, TimeUnit.Days),
+                'Warn From': DateAdd(n, d - w, TimeUnit.Days),
+                'Next Action': "Activation cycle due",
+                'Alert Status': {Value: If(varBat.'Alert Status'.Value = "End of life", "End of life", "OK")},
+                'Last Scanned By': User().FullName});
+            Patch('Battery Log', Defaults('Battery Log'), {
+                'Battery ID': varBat.'Battery ID', Battery: {Id: varBat.ID, Value: varBat.'Battery ID'},
+                Action: {Value: "To storage"}, 'State After': {Value: "Storage"}, 'Cycle Count After': Coalesce(varBat.'Cycle Count', 0),
+                'Pack Voltage (V, optional)': If(IsBlank(txtVoltage.Text), Blank(), Value(txtVoltage.Text)),
+                Note: txtNote.Text}));
+        Set(varBat, LookUp(Batteries, ID = varBat.ID));
+        Reset(txtVoltage); Reset(txtNote);
+        Set(varMsg, "Saved: In storage. Next activation due " & Text(varBat.'Action Due', "dd mmm yyyy") & ".");
+        Set(varBusy, false)
+- btnActivation:
+    Control: Classic/Button
+    Properties:
+      Visible: =!IsBlank(varBat)
+      Text: ="Activation done"
+      DisplayMode: =If(varBusy || varBat.State.Value = "Quarantine", DisplayMode.Disabled, DisplayMode.Edit)
+      Fill: =RGBA(0, 120, 120, 1)
+      Color: =Color.White
+      X: =24
+      Y: =894
+      Width: =Parent.Width - 48
+      Height: =80
+      Size: =20
+      OnSelect: |-
+        =Set(varBusy, true);
+        With({n: Now(), c: Coalesce(varBat.'Cycle Count', 0) + 1, d: varModel.'Storage Activation Interval (days)', w: varModel.'Warn Days Before Activation'},
+            Patch(Batteries, varBat, {
+                State: {Value: "Storage"}, 'Cycle Count': c, 'Last Activation': Today(), 'Last Full Charge': n, 'State Since': n,
+                'Action Due': DateAdd(n, d, TimeUnit.Days),
+                'Warn From': DateAdd(n, d - w, TimeUnit.Days),
+                'Next Action': "Activation cycle due",
+                'Alert Status': {Value: If(c >= varModel.'Rated Cycle Life', "End of life", "OK")},
+                'Last Scanned By': User().FullName});
+            Patch('Battery Log', Defaults('Battery Log'), {
+                'Battery ID': varBat.'Battery ID', Battery: {Id: varBat.ID, Value: varBat.'Battery ID'},
+                Action: {Value: "Activation done"}, 'State After': {Value: "Storage"}, 'Cycle Count After': c,
+                'Pack Voltage (V, optional)': If(IsBlank(txtVoltage.Text), Blank(), Value(txtVoltage.Text)),
+                Note: txtNote.Text}));
+        Set(varBat, LookUp(Batteries, ID = varBat.ID));
+        Reset(txtVoltage); Reset(txtNote);
+        Set(varMsg, "Saved: Activation done. Cycle " & varBat.'Cycle Count' & ". Next activation " & Text(varBat.'Action Due', "dd mmm yyyy") & ".");
+        Set(varBusy, false)
+- btnProblem:
+    Control: Classic/Button
+    Properties:
+      Visible: =!IsBlank(varBat)
+      Text: ="Problem - quarantine"
+      DisplayMode: =If(varBusy || IsBlank(Trim(txtNote.Text)), DisplayMode.Disabled, DisplayMode.Edit)
+      Fill: =RGBA(196, 43, 28, 1)
+      Color: =Color.White
+      X: =24
+      Y: =984
+      Width: =Parent.Width - 48
+      Height: =80
+      Size: =20
+      OnSelect: |-
+        =Set(varBusy, true);
+        Patch(Batteries, varBat, {
+            State: {Value: "Quarantine"}, 'State Since': Now(),
+            'Alert Status': {Value: "Quarantine"},
+            'Next Action': "Inspect before any use - do not charge or fly",
+            'Last Scanned By': User().FullName});
+        Patch('Battery Log', Defaults('Battery Log'), {
+            'Battery ID': varBat.'Battery ID', Battery: {Id: varBat.ID, Value: varBat.'Battery ID'},
+            Action: {Value: "Problem"}, 'State After': {Value: "Quarantine"}, 'Cycle Count After': Coalesce(varBat.'Cycle Count', 0),
+            'Pack Voltage (V, optional)': If(IsBlank(txtVoltage.Text), Blank(), Value(txtVoltage.Text)),
+            Note: txtNote.Text});
+        Set(varBat, LookUp(Batteries, ID = varBat.ID));
+        Reset(txtVoltage); Reset(txtNote);
+        Set(varMsg, "Saved: Battery quarantined. Keep it away from chargers and flammable items.");
+        Set(varBusy, false)
+- lblMsg:
+    Control: Label
+    Properties:
+      Text: =varMsg
+      Visible: =!IsBlank(varMsg)
+      X: =24
+      Y: =1070
+      Width: =Parent.Width - 48
+      Height: =60
+      Size: =14
+      FontWeight: =FontWeight.Semibold
+      Color: =RGBA(16, 124, 16, 1)
+      Align: =Align.Center

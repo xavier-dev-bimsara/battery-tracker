@@ -1,0 +1,276 @@
+- rectDashHeader:
+    Control: Rectangle
+    Properties:
+      X: =0
+      Y: =0
+      Width: =Parent.Width
+      Height: =110
+      Fill: =RGBA(31, 56, 100, 1)
+- lblDashTitle:
+    Control: Label
+    Properties:
+      Text: ="Battery Dashboard"
+      X: =24
+      Y: =20
+      Width: =400
+      Height: =70
+      Size: =24
+      FontWeight: =FontWeight.Bold
+      Color: =Color.White
+- btnBackToScan:
+    Control: Classic/Button
+    Properties:
+      Text: ="Scan page"
+      OnSelect: =Navigate(Screen1)
+      X: =Parent.Width - 184
+      Y: =30
+      Width: =160
+      Height: =50
+      Size: =14
+      Fill: =RGBA(255, 255, 255, 1)
+      Color: =RGBA(31, 56, 100, 1)
+- galBatteries:
+    Control: Gallery
+    Variant: Vertical
+    Properties:
+      Items: |-
+        =Sort(
+            AddColumns(Filter(Batteries, State.Value <> "Retired"), Status,
+                If(State.Value = "Quarantine" || 'Alert Status'.Value = "End of life", "Blocked",
+                   !IsBlank('Action Due') && Now() >= 'Action Due', "Overdue",
+                   !IsBlank('Warn From') && Now() >= 'Warn From', "Due soon", "OK")),
+            Switch(Status, "Overdue", 0, "Blocked", 1, "Due soon", 2, 3))
+      X: =16
+      Y: =170
+      Width: =Parent.Width - 32
+      Height: =450
+      TemplateSize: =84
+      TemplatePadding: =4
+      TemplateFill: =If(ThisItem.IsSelected, RGBA(225, 232, 244, 1), RGBA(255, 255, 255, 1))
+      OnSelect: =Set(varSel, ThisItem)
+    Children:
+      - rectGalStatus:
+          Control: Rectangle
+          Properties:
+            X: =0
+            Y: =0
+            Width: =12
+            Height: =Parent.TemplateHeight
+            Fill: |-
+              =Switch(ThisItem.Status, "Overdue", RGBA(196, 43, 28, 1), "Due soon", RGBA(202, 130, 0, 1), "Blocked", RGBA(60, 60, 60, 1), RGBA(16, 124, 16, 1))
+      - lblGalId:
+          Control: Label
+          Properties:
+            Text: |-
+              =ThisItem.'Battery ID' & "  -  " & ThisItem.State.Value & "  -  " & Coalesce(ThisItem.'Cycle Count', 0) & " cycles"
+            X: =24
+            Y: =4
+            Width: =Parent.TemplateWidth - 32
+            Height: =36
+            Size: =15
+            FontWeight: =FontWeight.Bold
+            Color: =RGBA(31, 56, 100, 1)
+      - lblGalDue:
+          Control: Label
+          Properties:
+            Text: |-
+              =ThisItem.Status & ": " & ThisItem.'Next Action' & If(IsBlank(ThisItem.'Action Due'), "", " (due " & Text(ThisItem.'Action Due', "dd mmm hh:mm") & ")")
+            X: =24
+            Y: =40
+            Width: =Parent.TemplateWidth - 32
+            Height: =36
+            Size: =12
+            Color: =RGBA(70, 70, 70, 1)
+- btnOpenSelected:
+    Control: Classic/Button
+    Properties:
+      Text: ="Open selected battery"
+      Visible: =!IsBlank(varSel)
+      OnSelect: |-
+        =Set(varId, varSel.'Battery ID');
+        Set(varBat, LookUp(Batteries, ID = varSel.ID));
+        Set(varModel, LookUp('Battery Models', ID = varBat.Model.Id));
+        Set(varMsg, "");
+        Navigate(Screen1)
+      X: =24
+      Y: =630
+      Width: =(Parent.Width - 60) / 2
+      Height: =60
+      Size: =14
+      Fill: =RGBA(31, 56, 100, 1)
+      Color: =Color.White
+- btnRelease:
+    Control: Classic/Button
+    Properties:
+      Text: ="Release quarantine"
+      Visible: =!IsBlank(varSel) && varSel.State.Value = "Quarantine"
+      OnSelect: |-
+        =Patch(Batteries, LookUp(Batteries, ID = varSel.ID), {
+            State: {Value: "Storage"}, 'Alert Status': {Value: "OK"}, 'State Since': Now(),
+            'Warn From': Now(), 'Action Due': DateAdd(Now(), 1, TimeUnit.Days),
+            'Next Action': "Released from quarantine - scan and log its real state",
+            'Last Scanned By': User().FullName});
+        Patch('Battery Log', Defaults('Battery Log'), {
+            'Battery ID': varSel.'Battery ID', Battery: {Id: varSel.ID, Value: varSel.'Battery ID'},
+            Action: {Value: "To storage"}, 'State After': {Value: "Storage"}, 'Cycle Count After': Coalesce(varSel.'Cycle Count', 0),
+            Note: "Released from quarantine on the dashboard by " & User().FullName});
+        Refresh(Batteries);
+        Set(varSel, Blank());
+        Notify("Released. Scan the battery and log its real state.", NotificationType.Success)
+      X: =36 + (Parent.Width - 60) / 2
+      Y: =630
+      Width: =(Parent.Width - 60) / 2
+      Height: =60
+      Size: =14
+      Fill: =RGBA(196, 43, 28, 1)
+      Color: =Color.White
+- lblSummary:
+    Control: Label
+    Properties:
+      Text: |-
+        ="Overdue: " & CountIf(galBatteries.AllItems, Status = "Overdue") &
+        "    Due soon: " & CountIf(galBatteries.AllItems, Status = "Due soon") &
+        "    OK: " & CountIf(galBatteries.AllItems, Status = "OK") &
+        "    Blocked: " & CountIf(galBatteries.AllItems, Status = "Blocked")
+      X: =24
+      Y: =118
+      Width: =Parent.Width - 48
+      Height: =50
+      Size: =14
+      FontWeight: =FontWeight.Semibold
+      Color: =RGBA(40, 40, 40, 1)
+- lblRecipients:
+    Control: Label
+    Properties:
+      Text: |-
+        ="Teams alerts go only to: " & Coalesce(Substitute(First('Battery Alert Settings').'Recipient Emails', ";", ", "), "nobody yet")
+      X: =24
+      Y: =698
+      Width: =Parent.Width - 48
+      Height: =56
+      Size: =12
+      FontWeight: =FontWeight.Semibold
+      VerticalAlign: =VerticalAlign.Top
+- lblAdmins:
+    Control: Label
+    Properties:
+      Text: |-
+        ="Dashboard admins: " & Coalesce(Substitute(First('Battery Alert Settings').'Admin Emails', ";", ", "), "none")
+      X: =24
+      Y: =754
+      Width: =Parent.Width - 48
+      Height: =50
+      Size: =12
+      FontWeight: =FontWeight.Semibold
+      VerticalAlign: =VerticalAlign.Top
+- lblSettingsHelp:
+    Control: Label
+    Properties:
+      Text: ="Find a person, then tap + or - for alerts or admin rights. Changes save immediately. Add new batteries in the SharePoint Batteries list."
+      X: =24
+      Y: =1000
+      Width: =Parent.Width - 48
+      Height: =70
+      Size: =11
+      Color: =RGBA(100, 100, 100, 1)
+- txtPersonEmail:
+    Control: Classic/TextInput
+    Properties:
+      HintText: |-
+        ="Work email, e.g. name@xavierai.co"
+      Default: =""
+      X: =24
+      Y: =806
+      Width: =Parent.Width - 48
+      Height: =56
+      Size: =14
+- btnAddRecipient:
+    Control: Classic/Button
+    Properties:
+      Text: ="+ Alerts"
+      OnSelect: |-
+        =With({s: First('Battery Alert Settings'), m: Lower(Trim(txtPersonEmail.Text))},
+            If(IsBlank(Find("@", m)), Notify("Type a full work email address", NotificationType.Warning),
+               !IsBlank(Find(";" & m & ";", ";" & Lower(Coalesce(s.'Recipient Emails', "")) & ";")), Notify(m & " already gets alerts", NotificationType.Information),
+               Patch('Battery Alert Settings', s, {'Recipient Emails': If(IsBlank(s.'Recipient Emails'), m, s.'Recipient Emails' & ";" & m)});
+               Refresh('Battery Alert Settings'); Reset(txtPersonEmail);
+               Notify(m & " will now get alerts", NotificationType.Success)))
+      X: =24
+      Y: =870
+      Width: =(Parent.Width - 72) / 4
+      Height: =56
+      Size: =12
+      Fill: =RGBA(16, 124, 16, 1)
+      Color: =Color.White
+- btnRemoveRecipient:
+    Control: Classic/Button
+    Properties:
+      Text: ="- Alerts"
+      OnSelect: |-
+        =With({s: First('Battery Alert Settings'), m: Lower(Trim(txtPersonEmail.Text))},
+            If(IsBlank(Find("@", m)), Notify("Type a full work email address", NotificationType.Warning),
+               Patch('Battery Alert Settings', s, {'Recipient Emails': Concat(Filter(Split(Lower(Coalesce(s.'Recipient Emails', "")), ";"), !IsBlank(Value) && Value <> m), Value, ";")});
+               Refresh('Battery Alert Settings'); Reset(txtPersonEmail);
+               Notify(m & " removed from alerts", NotificationType.Success)))
+      X: =32 + (Parent.Width - 72) / 4
+      Y: =870
+      Width: =(Parent.Width - 72) / 4
+      Height: =56
+      Size: =12
+      Fill: =RGBA(120, 120, 120, 1)
+      Color: =Color.White
+- btnAddAdmin:
+    Control: Classic/Button
+    Properties:
+      Text: ="+ Admin"
+      OnSelect: |-
+        =With({s: First('Battery Alert Settings'), m: Lower(Trim(txtPersonEmail.Text))},
+            If(IsBlank(Find("@", m)), Notify("Type a full work email address", NotificationType.Warning),
+               !IsBlank(Find(";" & m & ";", ";" & Lower(Coalesce(s.'Admin Emails', "")) & ";")), Notify(m & " is already an admin", NotificationType.Information),
+               Patch('Battery Alert Settings', s, {'Admin Emails': If(IsBlank(s.'Admin Emails'), m, s.'Admin Emails' & ";" & m)});
+               Refresh('Battery Alert Settings'); Reset(txtPersonEmail);
+               Notify(m & " is now a dashboard admin", NotificationType.Success)))
+      X: =40 + 2 * (Parent.Width - 72) / 4
+      Y: =870
+      Width: =(Parent.Width - 72) / 4
+      Height: =56
+      Size: =12
+      Fill: =RGBA(31, 56, 100, 1)
+      Color: =Color.White
+- btnRemoveAdmin:
+    Control: Classic/Button
+    Properties:
+      Text: ="- Admin"
+      OnSelect: |-
+        =With({s: First('Battery Alert Settings'), m: Lower(Trim(txtPersonEmail.Text))},
+            With({rest: Concat(Filter(Split(Lower(Coalesce(s.'Admin Emails', "")), ";"), !IsBlank(Value) && Value <> m), Value, ";")},
+                If(IsBlank(Find("@", m)), Notify("Type a full work email address", NotificationType.Warning),
+                   IsBlank(rest), Notify("At least one dashboard admin is required", NotificationType.Error),
+                   Patch('Battery Alert Settings', s, {'Admin Emails': rest});
+                   Refresh('Battery Alert Settings'); Reset(txtPersonEmail);
+                   Notify(m & " is no longer an admin", NotificationType.Success))))
+      X: =48 + 3 * (Parent.Width - 72) / 4
+      Y: =870
+      Width: =(Parent.Width - 72) / 4
+      Height: =56
+      Size: =12
+      Fill: =RGBA(120, 120, 120, 1)
+      Color: =Color.White
+- btnAlertsSwitch:
+    Control: Classic/Button
+    Properties:
+      Text: |-
+        =If(First('Battery Alert Settings').'Alerts Enabled', "Daily alerts: ON  (tap to turn off)", "Daily alerts: OFF  (tap to turn on)")
+      Fill: |-
+        =If(First('Battery Alert Settings').'Alerts Enabled', RGBA(16, 124, 16, 1), RGBA(150, 150, 150, 1))
+      Color: =Color.White
+      OnSelect: |-
+        =With({s: First('Battery Alert Settings')},
+            Patch('Battery Alert Settings', s, {'Alerts Enabled': !s.'Alerts Enabled'});
+            Refresh('Battery Alert Settings');
+            Notify(If(!s.'Alerts Enabled', "Daily alerts switched on", "Daily alerts switched off"), NotificationType.Success))
+      X: =24
+      Y: =936
+      Width: =Parent.Width - 48
+      Height: =56
+      Size: =14
