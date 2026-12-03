@@ -4,7 +4,7 @@ QR-based tracking for our LiPo battery packs. Every battery carries a QR label. 
 
 It runs entirely inside Xavier AI's Microsoft 365: SharePoint lists, a Power Apps page and a Power Automate flow. No servers, no app to install, no extra licences.
 
-**[Open the QR label maker](https://YOUR-ORG.github.io/battery-tracker/)** · [Engineering Hub](https://xavieraico.sharepoint.com/sites/EngineeringHub) · [Battery Scan app](https://apps.powerapps.com/play/e/Default-7f55dec2-6265-40f2-8b11-e0c4a45319b8/a/222a6b2d-53ed-4c98-9006-fbb10bd27c2d?tenantId=7f55dec2-6265-40f2-8b11-e0c4a45319b8)
+**[Open the QR label maker]([https://YOUR-ORG.github.io/battery-tracker/](https://xavier-dev-bimsara.github.io/battery-tracker/qr-label-maker/index.html))** · [Engineering Hub](https://xavieraico.sharepoint.com/sites/EngineeringHub) · [Battery Scan app](https://apps.powerapps.com/play/e/Default-7f55dec2-6265-40f2-8b11-e0c4a45319b8/a/222a6b2d-53ed-4c98-9006-fbb10bd27c2d?tenantId=7f55dec2-6265-40f2-8b11-e0c4a45319b8)
 
 > Replace `YOUR-ORG` above with your GitHub organization name once GitHub Pages is switched on (see [Publishing the label maker](#publishing-the-label-maker)).
 
